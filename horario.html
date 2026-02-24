@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestor de Horários Semanal - Ciranda</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; background: #0f172a; }
+        .glass { background: rgba(255,255,255,0.03); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.1); }
+        .cell-hover:hover { transform: scale(1.02); transition: all 0.2s; z-index: 10; box-shadow: 0 10px 25px -5px rgba(0,0,0,0.3); }
+        .ciranda { background: linear-gradient(135deg, #f97316 0%, #ea580c 100%); }
+        .natacao { background: linear-gradient(135deg, #06b6d4 0%, #0891b2 100%); }
+        .aula-pos { background: linear-gradient(135deg, #eab308 0%, #ca8a04 100%); }
+        .almoco { background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%); }
+        .vo { background: linear-gradient(135deg, #a855f7 0%, #9333ea 100%); }
+        .vazio { background: rgba(255,255,255,0.05); }
+        .editable:focus { outline: 2px solid #3b82f6; background: rgba(59,130,246,0.1); }
+        .stats-card { background: linear-gradient(135deg, rgba(59,130,246,0.1) 0%, rgba(147,51,234,0.1) 100%); }
+        .progress-bar { transition: width 0.5s ease; }
+    </style>
+</head>
+<body class="text-white min-h-screen p-4 md:p-8">
+
+    <!-- Header -->
+    <div class="max-w-7xl mx-auto mb-8">
+        <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+            <div>
+                <h1 class="text-4xl font-bold bg-gradient-to-r from-blue-400 to-purple-400 bg-clip-text text-transparent mb-2">
+                    Gestor de Horários Semanal
+                </h1>
+                <p class="text-slate-400">Meta: 40 aulas de Ciranda • Edite clicando nas células</p>
+            </div>
+            <div class="flex gap-3">
+                <button onclick="addNewActivity()" class="px-4 py-2 bg-blue-600 hover:bg-blue-500 rounded-lg font-medium transition flex items-center gap-2">
+                    <span>+</span> Nova Atividade
+                </button>
+                <button onclick="exportTable()" class="px-4 py-2 glass hover:bg-white/10 rounded-lg font-medium transition">
+                    Exportar CSV
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Stats Dashboard -->
+    <div class="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+        <div class="stats-card p-4 rounded-xl border border-white/10">
+            <div class="text-2xl font-bold text-blue-400" id="totalAulas">0 aulas</div>
+            <div class="text-sm text-slate-400">Total de Aulas</div>
+        </div>
+        <div class="stats-card p-4 rounded-xl border border-white/10 relative overflow-hidden">
+            <div class="text-2xl font-bold text-orange-400" id="cirandaAulas">0/40</div>
+            <div class="text-sm text-slate-400 flex items-center gap-2">
+                Ciranda (Meta: 40)
+                <span id="cirandaStatus" class="text-xs px-2 py-0.5 rounded bg-orange-500/20 text-orange-300">Em andamento</span>
+            </div>
+            <div class="mt-2 h-2 bg-slate-700 rounded-full overflow-hidden">
+                <div id="cirandaProgress" class="progress-bar h-full bg-gradient-to-r from-orange-500 to-red-500" style="width: 0%"></div>
+            </div>
+        </div>
+        <div class="stats-card p-4 rounded-xl border border-white/10">
+            <div class="text-2xl font-bold text-yellow-400" id="aulaPosAulas">0 aulas</div>
+            <div class="text-sm text-slate-400">Aula Pós</div>
+        </div>
+        <div class="stats-card p-4 rounded-xl border border-white/10">
+            <div class="text-2xl font-bold text-green-400" id="freeSlots">0 vazios</div>
+            <div class="text-sm text-slate-400">Horários Livres</div>
+        </div>
+    </div>
+
+    <!-- Main Table -->
+    <div class="max-w-7xl mx-auto glass rounded-2xl overflow-hidden shadow-2xl">
+        <div class="overflow-x-auto">
+            <table class="w-full text-sm" id="scheduleTable">
+                <thead>
+                    <tr class="bg-slate-800/50 border-b border-white/10">
+                        <th class="p-3 text-left font-semibold text-slate-300 w-20">Início</th>
+                        <th class="p-3 text-left font-semibold text-slate-300 w-20">Fim</th>
+                        <th class="p-3 text-center font-semibold text-blue-400 w-32">Segunda</th>
+                        <th class="p-3 text-center font-semibold text-purple-400 w-32">Terça</th>
+                        <th class="p-3 text-center font-semibold text-pink-400 w-32">Quarta</th>
+                        <th class="p-3 text-center font-semibold text-orange-400 w-32">Quinta</th>
+                        <th class="p-3 text-center font-semibold text-green-400 w-32">Sexta</th>
+                        <th class="p-3 text-center font-semibold text-slate-400 w-16">CH</th>
+                    </tr>
+                </thead>
+                <tbody id="tableBody">
+                    <!-- Generated by JS -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Tips Section -->
+    <div class="max-w-7xl mx-auto mt-8 grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div class="glass p-6 rounded-xl">
+            <h3 class="text-xl font-bold mb-4 flex items-center gap-2">
+                <span class="text-yellow-400">💡</span> Dicas de Gestão
+            </h3>
+            <ul class="space-y-3 text-slate-300 text-sm">
+                <li class="flex items-start gap-2">
+                    <span class="text-green-400 mt-1">•</span>
+                    <span><strong>Meta de 40:</strong> O contador fica verde quando atingir 40 aulas de Ciranda</span>
+                </li>
+                <li class="flex items-start gap-2">
+                    <span class="text-green-400 mt-1">•</span>
+                    <span><strong>Edição:</strong> Clique direto na célula para alterar qualquer atividade</span>
+                </li>
+                <li class="flex items-start gap-2">
+                    <span class="text-green-400 mt-1">•</span>
+                    <span><strong>Cores:</strong> Laranja=Ciranda, Azul=Natação, Amarelo=Pós, Verde=Almoço</span>
+                </li>
+            </ul>
+        </div>
+
+        <div class="glass p-6 rounded-xl">
+            <h3 class="text-xl font-bold mb-4 flex items-center gap-2">
+                <span class="text-blue-400">📊</span> Análise da Meta
+            </h3>
+            <div id="analysisContent" class="space-y-2 text-sm text-slate-300">
+                <!-- Generated by JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Legend -->
+    <div class="max-w-7xl mx-auto mt-6 flex flex-wrap gap-4 text-xs">
+        <div class="flex items-center gap-2"><div class="w-4 h-4 rounded ciranda"></div><span>Ciranda</span></div>
+        <div class="flex items-center gap-2"><div class="w-4 h-4 rounded natacao"></div><span>Natação</span></div>
+        <div class="flex items-center gap-2"><div class="w-4 h-4 rounded aula-pos"></div><span>Aula Pós</span></div>
+        <div class="flex items-center gap-2"><div class="w-4 h-4 rounded almoco"></div><span>Almoço/Libre</span></div>
+        <div class="flex items-center gap-2"><div class="w-4 h-4 rounded vo"></div><span>Vô/Descanso</span></div>
+    </div>
+
+    <script>
+        // Schedule data based on your image
+        const timeSlots = [
+            {start: "7:00", end: "7:50", seg: "Ciranda", ter: "Ciranda", qua: "Ciranda", qui: "Ciranda", sex: "Ciranda"},
+            {start: "7:50", end: "8:40", seg: "Ciranda", ter: "Ciranda", qua: "Ciranda", qui: "Ciranda", sex: "Ciranda", ch: "40"},
+            {start: "8:40", end: "9:30", seg: "Ciranda", ter: "Ciranda", qua: "Ciranda", qui: "Ciranda", sex: "Ciranda"},
+            {start: "9:30", end: "10:20", seg: "Ciranda", ter: "Ciranda", qua: "Ciranda", qui: "Ciranda", sex: "Ciranda"},
+            {start: "10:20", end: "11:10", seg: "Ciranda", ter: "Ciranda", qua: "Ciranda", qui: "Ciranda", sex: "Ciranda"},
+            {start: "11:10", end: "12:00", seg: "", ter: "Ciranda", qua: "Ciranda", qui: "Ciranda", sex: "Ciranda"},
+            {start: "12:00", end: "12:50", seg: "", ter: "Natação", qua: "Almoço", qui: "Natação", sex: "Almoço"},
+            {start: "12:50", end: "13:40", seg: "VÔ", ter: "Natação", qua: "Almoço", qui: "Natação", sex: "Almoço"},
+            {start: "13:40", end: "14:30", seg: "VÔ", ter: "Ciranda", qua: "Ciranda", qui: "Ciranda", sex: "Ciranda"},
+            {start: "14:30", end: "15:20", seg: "VÔ", ter: "Ciranda", qua: "Ciranda", qui: "Ciranda", sex: "Ciranda"},
+            {start: "15:20", end: "16:10", seg: "VÔ", ter: "Ciranda", qua: "Ciranda", qui: "Ciranda", sex: "Ciranda"},
+            {start: "16:10", end: "17:00", seg: "", ter: "", qua: "", qui: "", sex: ""},
+            {start: "17:00", end: "17:50", seg: "", ter: "", qua: "", qui: "", sex: ""},
+            {start: "17:50", end: "18:40", seg: "", ter: "", qua: "", qui: "", sex: ""},
+            {start: "18:40", end: "19:25", seg: "AULA PÓS", ter: "", qua: "", qui: "AULA PÓS", sex: ""},
+            {start: "19:25", end: "20:10", seg: "GESTÃO PÚBLICA", ter: "", qua: "", qui: "GESTÃO PÚBLICA", sex: ""},
+            {start: "20:10", end: "20:55", seg: "GESTÃO PÚBLICA", ter: "", qua: "", qui: "GESTÃO PÚBLICA", sex: ""},
+            {start: "20:55", end: "21:40", seg: "", ter: "", qua: "", qui: "", sex: ""}
+        ];
+
+        function getActivityClass(activity) {
+            if (!activity) return 'vazio text-slate-500';
+            if (activity.includes('Ciranda')) return 'ciranda text-white font-medium';
+            if (activity.includes('Natação')) return 'natacao text-white font-medium';
+            if (activity.includes('AULA') || activity.includes('GESTÃO')) return 'aula-pos text-white font-medium';
+            if (activity.includes('Almoço')) return 'almoco text-white font-medium';
+            if (activity.includes('VÔ')) return 'vo text-white font-medium';
+            return 'vazio text-slate-300';
+        }
+
+        function renderTable() {
+            const tbody = document.getElementById('tableBody');
+            tbody.innerHTML = '';
+            
+            timeSlots.forEach((slot, idx) => {
+                const row = document.createElement('tr');
+                row.className = 'border-b border-white/5 hover:bg-white/5 transition-colors';
+                
+                row.innerHTML = `
+                    <td class="p-3 text-slate-400 font-mono text-xs">${slot.start}</td>
+                    <td class="p-3 text-slate-400 font-mono text-xs">${slot.end}</td>
+                    <td class="p-2"><div class="${getActivityClass(slot.seg)} p-2 rounded-lg text-xs text-center cell-hover cursor-pointer editable" contenteditable="true" onblur="updateCell(${idx}, 'seg', this)">${slot.seg || '-'}</div></td>
+                    <td class="p-2"><div class="${getActivityClass(slot.ter)} p-2 rounded-lg text-xs text-center cell-hover cursor-pointer editable" contenteditable="true" onblur="updateCell(${idx}, 'ter', this)">${slot.ter || '-'}</div></td>
+                    <td class="p-2"><div class="${getActivityClass(slot.qua)} p-2 rounded-lg text-xs text-center cell-hover cursor-pointer editable" contenteditable="true" onblur="updateCell(${idx}, 'qua', this)">${slot.qua || '-'}</div></td>
+                    <td class="p-2"><div class="${getActivityClass(slot.qui)} p-2 rounded-lg text-xs text-center cell-hover cursor-pointer editable" contenteditable="true" onblur="updateCell(${idx}, 'qui', this)">${slot.qui || '-'}</div></td>
+                    <td class="p-2"><div class="${getActivityClass(slot.sex)} p-2 rounded-lg text-xs text-center cell-hover cursor-pointer editable" contenteditable="true" onblur="updateCell(${idx}, 'sex', this)">${slot.sex || '-'}</div></td>
+                    <td class="p-3 text-center text-slate-500 text-xs">${slot.ch || ''}</td>
+                `;
+                tbody.appendChild(row);
+            });
+            
+            calculateStats();
+        }
+
+        function updateCell(idx, day, element) {
+            timeSlots[idx][day] = element.innerText === '-' ? '' : element.innerText;
+            element.className = getActivityClass(timeSlots[idx][day]) + ' p-2 rounded-lg text-xs text-center cell-hover cursor-pointer editable';
+            calculateStats();
+        }
+
+        function calculateStats() {
+            let cirandaCount = 0, aulaPosCount = 0, freeCount = 0, totalCount = 0;
+            
+            timeSlots.forEach(slot => {
+                const days = ['seg', 'ter', 'qua', 'qui', 'sex'];
+                days.forEach(day => {
+                    if (slot[day]) {
+                        totalCount++;
+                        if (slot[day].includes('Ciranda')) cirandaCount++;
+                        if (slot[day].includes('AULA') || slot[day].includes('GESTÃO')) aulaPosCount++;
+                    } else {
+                        freeCount++;
+                    }
+                });
+            });
+            
+            // Atualiza displays
+            document.getElementById('totalAulas').innerText = totalCount + ' aulas';
+            document.getElementById('aulaPosAulas').innerText = aulaPosCount + ' aulas';
+            document.getElementById('freeSlots').innerText = freeCount + ' vazios';
+            
+            // Ciranda com progresso e status
+            const cirandaEl = document.getElementById('cirandaAulas');
+            const statusEl = document.getElementById('cirandaStatus');
+            const progressEl = document.getElementById('cirandaProgress');
+            
+            let statusText = '';
+            let statusClass = '';
+            let progressColor = '';
+            
+            if (cirandaCount < 40) {
+                const faltam = 40 - cirandaCount;
+                cirandaEl.innerHTML = `${cirandaCount}/40 <span class="text-sm text-orange-400">(faltam ${faltam})</span>`;
+                statusText = 'Em andamento';
+                statusClass = 'bg-orange-500/20 text-orange-300';
+                progressColor = 'from-orange-500 to-red-500';
+            } else if (cirandaCount === 40) {
+                cirandaEl.innerHTML = `${cirandaCount}/40 <span class="text-sm text-green-400">✓ Meta atingida!</span>`;
+                statusText = 'Meta OK';
+                statusClass = 'bg-green-500/20 text-green-300';
+                progressColor = 'from-green-400 to-emerald-500';
+            } else {
+                const extra = cirandaCount - 40;
+                cirandaEl.innerHTML = `${cirandaCount}/40 <span class="text-sm text-red-400">(+${extra} extra)</span>`;
+                statusText = 'Acima da meta';
+                statusClass = 'bg-red-500/20 text-red-300';
+                progressColor = 'from-red-500 to-pink-500';
+            }
+            
+            statusEl.innerText = statusText;
+            statusEl.className = `text-xs px-2 py-0.5 rounded ${statusClass}`;
+            
+            // Barra de progresso (máx 100% mesmo se passar de 40)
+            const percentage = Math.min((cirandaCount / 40) * 100, 100);
+            progressEl.style.width = percentage + '%';
+            progressEl.className = `progress-bar h-full bg-gradient-to-r ${progressColor}`;
+            
+            analyzeSchedule(cirandaCount);
+        }
+
+        function analyzeSchedule(cirandaCount) {
+            const analysis = document.getElementById('analysisContent');
+            let tips = [];
+            
+            if (cirandaCount < 40) {
+                tips.push(`⚠️ Faltam ${40 - cirandaCount} aulas de Ciranda para completar a meta semanal`);
+            } else if (cirandaCount === 40) {
+                tips.push("✅ Meta de 40 aulas de Ciranda atingida perfeitamente!");
+            } else {
+                tips.push(`ℹ️ Você tem ${cirandaCount - 40} aulas extras de Ciranda esta semana`);
+            }
+            
+            // Verifica distribuição
+            const segCount = timeSlots.filter(s => s.seg && s.seg.includes('Ciranda')).length;
+            const terCount = timeSlots.filter(s => s.ter && s.ter.includes('Ciranda')).length;
+            const quaCount = timeSlots.filter(s => s.qua && s.qua.includes('Ciranda')).length;
+            const quiCount = timeSlots.filter(s => s.qui && s.qui.includes('Ciranda')).length;
+            const sexCount = timeSlots.filter(s => s.sex && s.sex.includes('Ciranda')).length;
+            
+            const maxDay = Math.max(segCount, terCount, quaCount, quiCount, sexCount);
+            const minDay = Math.min(segCount, terCount, quaCount, quiCount, sexCount);
+            
+            if (maxDay - minDay > 3) {
+                tips.push("📊 Distribuição desbalanceada - considere redistribuir aulas entre os dias");
+            }
+            
+            analysis.innerHTML = tips.map(t => `<div class="p-2 rounded bg-white/5">${t}</div>`).join('');
+        }
+
+        function addNewActivity() {
+            const name = prompt("Nome da nova atividade:");
+            const day = prompt("Dia (seg/ter/qua/qui/sex):").toLowerCase();
+            const time = prompt("Horário de início (ex: 14:30):");
+            
+            if (name && day && time) {
+                const idx = timeSlots.findIndex(s => s.start === time);
+                if (idx !== -1 && ['seg','ter','qua','qui','sex'].includes(day)) {
+                    timeSlots[idx][day] = name;
+                    renderTable();
+                } else {
+                    alert("Horário ou dia inválido!");
+                }
+            }
+        }
+
+        function exportTable() {
+            let csv = 'Horário,Segunda,Terça,Quarta,Quinta,Sexta\n';
+            timeSlots.forEach(s => {
+                csv += `${s.start}-${s.end},${s.seg || ''},${s.ter || ''},${s.qua || ''},${s.qui || ''},${s.sex || ''}\n`;
+            });
+            
+            const blob = new Blob([csv], {type: 'text/csv;charset=utf-8;'});
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = 'horario-ciranda-40aulas.csv';
+            link.click();
+        }
+
+        // Initialize
+        renderTable();
+    </script>
+</body>
+</html>
